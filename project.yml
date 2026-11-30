@@ -8,7 +8,12 @@ targets:
     type: application
     platform: iOS
     sources:
-      - ZeekrRear
+      - path: ZeekrRear
+        excludes:
+          - "Assets/**"
+      - path: ZeekrRear/Assets
+        buildPhase: resources
+        type: folder
     info:
       path: ZeekrRear/Info.plist
     settings:
@@ -19,4 +24,3 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_UIStatusBarHidden: YES
-    dependencies: []

@@ -554,8 +554,8 @@ final class ZeekrClient {
             lat = la / dl; lon = lo / dl
         }
         info["location"] = nn((lat != nil && lon != nil) ? String(format: "%.4f, %.4f", lat!, lon!) : nil)
-        info["report"] = relTime(f.pick(Self.A_REPORT))
-        info["update_clock"] = clock(f.pick(Self.A_REPORT))
+        info["report"] = Self.relTime(f.pick(Self.A_REPORT))
+        info["update_clock"] = Self.clock(f.pick(Self.A_REPORT))
         let outTemp = Flatten.asDouble(f.pick(Self.A_OUT_TEMP))
         info["outside_temp"] = nn(outTemp.map { String(format: "%.0f °C", $0) })
         let inTemp = Flatten.asDouble(f.pick(Self.A_INSIDE_TEMP))

@@ -26,6 +26,11 @@ jobs:
           grep -q "UILaunchScreen" ZeekrRear/Info.plist || { echo "::error::Info.plist 丢了 UILaunchScreen"; exit 1; }
           grep -q "INFOPLIST_FILE" ZeekrRear.xcodeproj/project.pbxproj || { echo "::error::工程没有设置 INFOPLIST_FILE"; exit 1; }
           grep -q "ZeekrRear/Info.plist" ZeekrRear.xcodeproj/project.pbxproj || { echo "::error::工程没引用我们的 Info.plist"; exit 1; }
+          # 前置检查：URL scheme 是仓库里 Info.plist 的事，构建前就该拦住，别白等一轮编译
+          echo "--- 源码 Info.plist URL scheme ---"
+          plutil -p ZeekrRear/Info.plist | sed -n '/CFBundleURLTypes/,/^  ]/p'
+          grep -q "zeekrctrl" ZeekrRear/Info.plist \
+            || { echo "::error::仓库里的 ZeekrRear/Info.plist 没有 zeekrctrl（CFBundleURLTypes）→ 请用最新交付包覆盖该文件"; exit 1; }
 
       - name: Build (unsigned)
         run: |
@@ -50,8 +55,12 @@ jobs:
             || { echo "::error::显示名不是 极氪车控（检查 Info.plist CFBundleDisplayName）"; exit 1; }
           test -f "$APP/Assets.car" \
             || { echo "::error::没有 Assets.car → AppIcon 没编进包（检查 ZeekrRear/Assets.xcassets）"; exit 1; }
-          plutil -p "$APP/Info.plist" | grep -q "zeekrctrl" \
-            || { echo "::error::URL scheme zeekrctrl 没进包 → Scriptable 小组件点击无法唤起 App"; exit 1; }
+          if ! plutil -p "$APP/Info.plist" | grep -q "zeekrctrl"; then
+            echo "::error::URL scheme zeekrctrl 没进包 → 小组件点击无法唤起 App（查 ZeekrRear/Info.plist 的 CFBundleURLTypes）"
+            echo "--- 包内 CFBundleURLTypes 实际内容 ---"
+            plutil -p "$APP/Info.plist" | grep -A8 "CFBundleURLTypes" || echo "(包内完全没有 CFBundleURLTypes)"
+            exit 1
+          fi
           ls -d "$APP/LaunchScreen.storyboardc" || echo "::warning::LaunchScreen.storyboard 未编入包（UILaunchScreen 仍在，可忽略）"
           du -sh "$APP"
 

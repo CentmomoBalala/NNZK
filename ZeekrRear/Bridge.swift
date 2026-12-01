@@ -90,6 +90,14 @@ final class Bridge {
             return "OK"
         case "readAsset":
             return readAsset(args.first ?? "")
+        case "goDashboard":
+            DispatchQueue.main.async {
+                if let wv = WebViewBox.current,
+                   let u = URL(string: "\(self.baseURLStr)/zeekr-app.html") {
+                    wv.load(URLRequest(url: u))
+                }
+            }
+            return "{\"ok\":true}"
         case "vin":
             return client.vin ?? ""
         case "logout":
@@ -110,11 +118,11 @@ final class Bridge {
 
     private func err(_ m: String) -> String { "{\"ok\":false,\"msg\":\"\(m)\"}" }
 
-    /// 读打包资源 → base64（TYR.obj 等大件用；与 Android readAsset 语义一致）
+    /// 读打包资源 → UTF-8 文本（与 Android readAsset 语义一致；TYR.obj 等文本件用）
     private func readAsset(_ name: String) -> String {
         let base = Bundle.main.resourceURL!.appendingPathComponent("Assets")
         let url = base.appendingPathComponent(name)
         guard let d = try? Data(contentsOf: url) else { return "" }
-        return d.base64EncodedString()
+        return String(data: d, encoding: .utf8) ?? ""
     }
 }

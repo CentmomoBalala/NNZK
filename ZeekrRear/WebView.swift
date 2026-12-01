@@ -1,12 +1,10 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 /// WKWebView 容器。
-///
-/// 之前用 UIViewRepresentable + SwiftUI frame，WebView 一直被按 320x480 布局
-/// （SwiftUI 的尺寸提案在某些场景下拿不到真实窗口尺寸）。
-/// 现在改成 UIViewControllerRepresentable，并且让 WKWebView **直接当控制器的根视图**
-/// （view = webView），尺寸来源变成 UIKit 的窗口，不再经过 SwiftUI 提案。
+/// WKWebView 直接当控制器的根视图（view = webView），尺寸由外层布局给定，
+/// 不再手动钉 frame（钉 frame 会和安全区打架，导致状态栏被内容盖住）。
 struct WebViewBox: UIViewControllerRepresentable {
 
     static var current: WKWebView?
@@ -18,7 +16,7 @@ struct WebViewBox: UIViewControllerRepresentable {
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
 
-        let wv = WKWebView(frame: UIScreen.main.bounds, configuration: cfg)
+        let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.translatesAutoresizingMaskIntoConstraints = false
         wv.navigationDelegate = context.coordinator
         wv.uiDelegate = context.coordinator
@@ -41,39 +39,25 @@ struct WebViewBox: UIViewControllerRepresentable {
         return WebHostController(webView: wv)
     }
 
-    func updateUIViewController(_ vc: WebHostController, context: Context) {
-        vc.pinToWindowIfNeeded()
-    }
+    func updateUIViewController(_ vc: WebHostController, context: Context) {}
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    /// 垫片：① 修 XHR 编码 ② 诊断角标（把原生真实尺寸喂给网页）③ ZeekrBridge 走本地 HTTP 同步调用
+    /// 垫片：
+    /// ① 长按不出系统菜单（contextmenu / touch-callout / 图片拖拽）
+    /// ② ZeekrBridge 走本地 HTTP 同步调用（含 goDashboard）
     static let shim = """
     (function(){
-      try{
-        var _open=XMLHttpRequest.prototype.open;
-        XMLHttpRequest.prototype.open=function(m,u){
-          var rest=Array.prototype.slice.call(arguments,2);
-          if(typeof u==='string'){try{u=encodeURI(u);}catch(e){}}
-          return _open.apply(this,[m,u].concat(rest));
-        };
-      }catch(e){}
-      window.__zb=function(w,h,sw,sh,sc,fw,fh){
+      function killMenu(){
         try{
-          var d=document.getElementById('__zbadge');
-          if(!d){
-            d=document.createElement('div'); d.id='__zbadge';
-            d.style.cssText='position:fixed;left:4px;top:4px;z-index:2147483647;background:rgba(255,0,0,.88);color:#fff;font:9px monospace;padding:2px 5px;border-radius:4px;pointer-events:none';
-            (document.body||document.documentElement).appendChild(d);
-          }
-          var vv=window.visualViewport||{};
-          d.textContent='css '+window.innerWidth+'x'+window.innerHeight+
-            ' | win '+w+'x'+h+' | scr '+sw+'x'+sh+'@'+sc+
-            ' | wv '+fw+'x'+fh+
-            ' | vv '+Math.round(vv.width||0)+'x'+Math.round(vv.height||0)+' s'+(vv.scale||1)+
-            ' | dpr '+window.devicePixelRatio;
+          document.addEventListener('contextmenu', function(e){ e.preventDefault(); return false; }, true);
+          var st=document.createElement('style');
+          st.textContent='*{-webkit-touch-callout:none!important;-webkit-user-drag:none!important;}'
+            +'input,textarea{-webkit-user-select:text!important;user-select:text!important;}';
+          (document.head||document.documentElement).appendChild(st);
         }catch(e){}
-      };
+      }
+      if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', killMenu); } else { killMenu(); }
       window.ZeekrBridge = window.ZeekrBridge || {};
       function call(method, args){
         try {
@@ -85,7 +69,7 @@ struct WebViewBox: UIViewControllerRepresentable {
         } catch(e) { return '{"ok":false,"msg":"bridge error"}'; }
       }
       ['requestCode','loginByCode','loginByPwd','refresh','cached','getVehicleStatus',
-       'setAmapKey','getAmapKey','carControl','ctrlRaw','readAsset','vin','logout','diagPath'
+       'setAmapKey','getAmapKey','carControl','ctrlRaw','readAsset','vin','logout','diagPath','goDashboard'
       ].forEach(function(m){
         window.ZeekrBridge[m] = function(){ return call(m, Array.prototype.slice.call(arguments)); };
       });
@@ -93,6 +77,14 @@ struct WebViewBox: UIViewControllerRepresentable {
     """
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+
+        /// 长按链接/图片不弹预览菜单（iOS 13+）
+        @available(iOS 13.0, *)
+        func webView(_ webView: WKWebView,
+                     contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo,
+                     completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+            completionHandler(nil)
+        }
 
         /// prompt 拦截 → 桥分发（保留给老页面用）
         func webView(_ webView: WKWebView,
@@ -114,12 +106,10 @@ struct WebViewBox: UIViewControllerRepresentable {
     }
 }
 
-/// 只做一件事：保证 WKWebView 的尺寸 = 窗口尺寸，并把真实尺寸回报给页面角标。
+/// 只负责把 WKWebView 当根视图（尺寸交给外层布局，含安全区）
 final class WebHostController: UIViewController {
 
     let webView: WKWebView
-    private var lastReported = CGSize.zero
-    private var pinCount = 0
 
     init(webView: WKWebView) {
         self.webView = webView
@@ -128,61 +118,7 @@ final class WebHostController: UIViewController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// WebView 直接当根视图：尺寸由 UIKit 窗口决定，绕开 SwiftUI 的尺寸提案
     override func loadView() {
         view = webView
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        pinToWindowIfNeeded(force: true)
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        pinToWindowIfNeeded()
-        reportSizes()
-    }
-
-    override func viewWillTransition(to size: CGSize,
-                                     with coordinator: UIViewControllerTransitionCoordinator) {
-        super.viewWillTransition(to: size, with: coordinator)
-        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-            self?.pinToWindowIfNeeded(force: true)
-            self?.reportSizes(force: true)
-        }
-    }
-
-    /// 只在"窗口尺寸 ≠ 视图尺寸"时纠正，且最多纠正 3 次，避免和 SwiftUI 布局系统来回拉扯
-    func pinToWindowIfNeeded(force: Bool = false) {
-        guard let win = view.window else { return }
-        let b = win.bounds
-        guard b.width > 1, b.height > 1 else { return }
-        guard force || view.frame != b else { return }
-        guard pinCount < 3 else { return }
-        pinCount += 1
-        view.frame = b
-    }
-
-    func reportSizes(force: Bool = false) {
-        guard let win = view.window else { return }
-        let b = win.bounds
-        guard b.width > 1, b.height > 1 else { return }
-        guard force || b.size != lastReported else { return }
-        lastReported = b.size
-
-        let scene = win.windowScene
-        let screen = scene?.screen.bounds ?? UIScreen.main.bounds
-        let scale = scene?.screen.scale ?? UIScreen.main.scale
-        let w = Int(b.width.rounded()), h = Int(b.height.rounded())
-        let sw = Int(screen.width.rounded()), sh = Int(screen.height.rounded())
-        let fw = Int(webView.frame.width.rounded()), fh = Int(webView.frame.height.rounded())
-        let js = "window.__zb&&window.__zb(\(w),\(h),\(sw),\(sh),\(scale),\(fw),\(fh))"
-
-        for delay in [1.0, 2.5, 5.0] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                self?.webView.evaluateJavaScript(js, completionHandler: nil)
-            }
-        }
     }
 }

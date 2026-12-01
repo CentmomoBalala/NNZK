@@ -8,29 +8,83 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Unpack web assets
         run: cd ZeekrRear && unzip -q Assets.zip
+
+      # 自检 1：生成工程不能吞掉我们手写的 Info.plist（上一版黑边的真凶）
       - name: Generate project
-        run: xcodegen generate
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          test -f ZeekrRear.xcodeproj/project.pbxproj
+          echo "--- 源码 Info.plist 启动屏声明 ---"
+          grep -A2 -E "UILaunchScreen|UILaunchStoryboardName" ZeekrRear/Info.plist
+          grep -q "UILaunchScreen" ZeekrRear/Info.plist || { echo "::error::Info.plist 丢了 UILaunchScreen"; exit 1; }
+          grep -q "INFOPLIST_FILE" ZeekrRear.xcodeproj/project.pbxproj || { echo "::error::工程没有设置 INFOPLIST_FILE"; exit 1; }
+          grep -q "ZeekrRear/Info.plist" ZeekrRear.xcodeproj/project.pbxproj || { echo "::error::工程没引用我们的 Info.plist"; exit 1; }
+
       - name: Build (unsigned)
         run: |
           set -euo pipefail
           xcodebuild -project ZeekrRear.xcodeproj -scheme ZeekrRear -configuration Release \
             -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      # 自检 2：产物必须是真 .app，且启动屏声明真的进了包
+      - name: Verify app bundle
+        run: |
+          set -euo pipefail
+          APP=$(find build -maxdepth 6 -name "ZeekrRear.app" -print -quit)
+          test -n "$APP"
+          echo "APP=$APP"
+          test -f "$APP/ZeekrRear" || { echo "::error::主二进制缺失，构建是假的"; exit 1; }
+          echo "--- 包内 Info.plist ---"
+          plutil -p "$APP/Info.plist"
+          plutil -p "$APP/Info.plist" | grep -q "UILaunchScreen" \
+            || { echo "::error::包内 Info.plist 没有 UILaunchScreen → 会退化成 320x480 兼容模式"; exit 1; }
+          ls -d "$APP/LaunchScreen.storyboardc" || echo "::warning::LaunchScreen.storyboard 未编入包（UILaunchScreen 仍在，可忽略）"
+          du -sh "$APP"
+
       - name: Package IPA
         run: |
           set -euo pipefail
-          APP=$(find build -name "ZeekrRear.app" -maxdepth 6 | head -1)
-          echo "APP=$APP"
+          APP=$(find build -maxdepth 6 -name "ZeekrRear.app" -print -quit)
           test -n "$APP"
-          ls -la "$APP" | head -5
+          rm -rf Payload ZeekrRear.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qr ZeekrRear.ipa Payload
+          zip -qry ZeekrRear.ipa Payload
           ls -lh ZeekrRear.ipa
+          SIZE=$(stat -f%z ZeekrRear.ipa)
+          echo "IPA_SIZE=$SIZE" >> "$GITHUB_ENV"
+          test "$SIZE" -gt 5000000 || { echo "::error::IPA 只有 $SIZE 字节，是空壳（Payload 没打进 .app）"; exit 1; }
+          LIST=$(unzip -l ZeekrRear.ipa)
+          case "$LIST" in
+            *"Payload/ZeekrRear.app/ZeekrRear"*) echo "含主二进制 ✓" ;;
+            *) echo "::error::IPA 里没有主二进制"; exit 1 ;;
+          esac
+
+      - name: Job summary
+        if: always()
+        run: |
+          APP=$(find build -maxdepth 6 -name "ZeekrRear.app" -print -quit || true)
+          {
+            echo "### 构建产物自检"
+            echo ""
+            echo "- APP: \`${APP:-未找到}\`"
+            echo "- IPA: \`$(ls -lh ZeekrRear.ipa 2>/dev/null | awk '{print $5}')\`"
+            echo ""
+            if [ -n "$APP" ] && [ -f "$APP/Info.plist" ]; then
+              echo '```'
+              plutil -p "$APP/Info.plist" | grep -E "UILaunch|UIRequiresFullScreen|CFBundleShortVersionString"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v4
         with:
           name: ZeekrRear-ipa

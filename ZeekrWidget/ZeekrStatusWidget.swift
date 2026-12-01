@@ -218,7 +218,6 @@ struct ZeekrStatusWidget: Widget {
             ZeekrWidgetView(entry: entry)
                 .zeekrWidgetGlass()
                 .widgetURL(ZWConfig.tapURL)
-                .environment(\.colorScheme, .dark)
         }
         .configurationDisplayName("极氪车况")
         .description("续航、电量、锁车状态与位置")
@@ -227,15 +226,12 @@ struct ZeekrStatusWidget: Widget {
 }
 
 // MARK: - 玻璃背景
-/// 关键：这里用的是**系统材质**（Material），不是自绘渐变——
-/// 材质会把壁纸糊化透出来，这就是"真玻璃"。再叠一层黑色压暗，保证浅色壁纸下白字也读得清。
+/// 真玻璃 = 系统材质（Material）让壁纸透进来。之前叠了 black.opacity(0.45) 又强制 dark，
+/// 把材质压成不透明深色块，所以"不玻璃也不半透明"。现在只留 ultraThinMaterial：
+/// 它随系统深浅色/壁纸自适应，iOS 26 上系统会再套一层 Liquid Glass 质感。
 struct ZWGlassBackground: View {
     var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial)
-            Color.black.opacity(0.45)
-        }
-        .environment(\.colorScheme, .dark)
+        Rectangle().fill(.ultraThinMaterial)
     }
 }
 

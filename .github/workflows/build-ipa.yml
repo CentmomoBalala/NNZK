@@ -50,8 +50,26 @@ jobs:
             || { echo "::error::显示名不是 极氪车控（检查 Info.plist CFBundleDisplayName）"; exit 1; }
           test -f "$APP/Assets.car" \
             || { echo "::error::没有 Assets.car → AppIcon 没编进包（检查 ZeekrRear/Assets.xcassets）"; exit 1; }
+          plutil -p "$APP/Info.plist" | grep -q "zeekrctrl" \
+            || { echo "::error::URL scheme zeekrctrl 没进包 → Scriptable 小组件点击无法唤起 App"; exit 1; }
           ls -d "$APP/LaunchScreen.storyboardc" || echo "::warning::LaunchScreen.storyboard 未编入包（UILaunchScreen 仍在，可忽略）"
           du -sh "$APP"
+
+      # 自检 3：原生小组件扩展必须真的被嵌进 PlugIns（否则装上了桌面里也找不到）
+      - name: Verify widget extension
+        run: |
+          set -euo pipefail
+          APP=$(find build -maxdepth 6 -name "ZeekrRear.app" -print -quit)
+          EXT="$APP/PlugIns/ZeekrWidget.appex"
+          test -d "$EXT" || { echo "::error::PlugIns 里没有 ZeekrWidget.appex → embed 没生效（检查 project.yml 的 dependencies.embed）"; exit 1; }
+          test -f "$EXT/ZeekrWidget" || { echo "::error::appex 里没有二进制，扩展是空壳"; exit 1; }
+          plutil -p "$EXT/Info.plist" | grep -q "com.apple.widgetkit-extension" \
+            || { echo "::error::appex 不是 WidgetKit 扩展（缺 NSExtensionPointIdentifier）"; exit 1; }
+          test -f "$EXT/car.png" || { echo "::error::appex 里没有 car.png（Resources 没进 Copy Bundle Resources）"; exit 1; }
+          test -f "$EXT/zeekr-logo.png" || { echo "::error::appex 里没有 zeekr-logo.png"; exit 1; }
+          echo "--- appex Info.plist ---"
+          plutil -p "$EXT/Info.plist" | grep -E "CFBundleDisplayName|NSExtensionPointIdentifier|CFBundleVersion"
+          ls -lh "$EXT"
 
       - name: Package IPA
         run: |
@@ -70,6 +88,10 @@ jobs:
           case "$LIST" in
             *"Payload/ZeekrRear.app/ZeekrRear"*) echo "含主二进制 ✓" ;;
             *) echo "::error::IPA 里没有主二进制"; exit 1 ;;
+          esac
+          case "$LIST" in
+            *"Payload/ZeekrRear.app/PlugIns/ZeekrWidget.appex/ZeekrWidget"*) echo "含小组件扩展 ✓" ;;
+            *) echo "::error::IPA 里没有小组件扩展 → 桌面加不了"; exit 1 ;;
           esac
 
       - name: Job summary

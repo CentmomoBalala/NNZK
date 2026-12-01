@@ -16,6 +16,12 @@ targets:
       - path: ZeekrRear/Assets
         buildPhase: resources
         type: folder
+    # 把小组件扩展打进 .app（生成 "Embed App Extensions" → PlugIns/ZeekrWidget.appex）
+    # link: false 必须显式写上：.appex 不是库，被加进 Link Binary 会直接链接失败
+    dependencies:
+      - target: ZeekrWidget
+        embed: true
+        link: false
     settings:
       base:
         # 关键：用我们手写的 Info.plist，不让 XcodeGen 重新生成
@@ -24,9 +30,35 @@ targets:
         INFOPLIST_FILE: ZeekrRear/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.zeekr.rear.app
         MARKETING_VERSION: "1.0.1"
-        CURRENT_PROJECT_VERSION: "3"
+        CURRENT_PROJECT_VERSION: "5"
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 只做 iPhone，避免 iPad 兼容模式再引入一套画布规则
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UIStatusBarHidden: YES
+
+  # 原生小组件（真玻璃）：自己拉 relay /api/widget，不用 App Group、不用主 App 登录态
+  ZeekrWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ZeekrWidget
+        excludes:
+          - "Info.plist"
+          - "Resources/**"
+      # 车图 + ZEEKR 字标随包打进去，取图不花扩展时间
+      - path: ZeekrWidget/Resources
+        buildPhase: resources
+    settings:
+      base:
+        INFOPLIST_FILE: ZeekrWidget/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.zeekr.rear.app.widget
+        PRODUCT_NAME: ZeekrWidget
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "5"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        # 扩展里禁止调用 UIApplication 之类的主 App API，开着能在编译期就拦住
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"

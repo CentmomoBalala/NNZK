@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct ZeekrRearApp: App {
@@ -22,6 +23,12 @@ struct ZeekrRearApp: App {
             }
             .ignoresSafeArea()
             .preferredColorScheme(.dark)
+            // 原生小组件点击 → zeekrctrl://open → 唤起本 App，顺便刷一次车况
+            .onOpenURL { _ in
+                Bridge.shared.kickFetch()
+                // 人刚从小组件点进来：顺手让它重跑一次，把最新数据画出来
+                WidgetCenter.shared.reloadAllTimelines()
+            }
         }
     }
 }

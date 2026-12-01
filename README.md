@@ -1,4 +1,4 @@
-# 极氪背屏 iOS 版（个人自用 · AltStore 侧载）
+# 极氪 iOS 版（个人自用 · AltStore 侧载）
 
 由 Android 版（`源码/v18/java`）逐条转译。前端（zeekr-app.html / viewer 3D / 座舱三机位 / 调试台）**零改动复用**。
 

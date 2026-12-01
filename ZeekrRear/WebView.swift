@@ -112,11 +112,26 @@ struct WebViewBox: UIViewControllerRepresentable {
           return x.responseText || '';
         } catch(e) { return '{"ok":false,"msg":"bridge error"}'; }
       }
+      /* 不阻塞 JS 线程的调用：同步 XHR 会把 3D 渲染一起冻住，取数类方法必须走这个 */
+      function callAsync(method, args){
+        try {
+          var x = new XMLHttpRequest();
+          x.open('POST', '/api/call', true);
+          x.setRequestHeader('Content-Type', 'application/json');
+          x.send(JSON.stringify({m: method, a: args || []}));
+        } catch(e) {}
+      }
       ['requestCode','loginByCode','loginByPwd','refresh','cached','getVehicleStatus',
        'setAmapKey','getAmapKey','carControl','ctrlRaw','readAsset','vin','logout','diagPath','goDashboard'
       ].forEach(function(m){
         window.ZeekrBridge[m] = function(){ return call(m, Array.prototype.slice.call(arguments)); };
       });
+      /* refresh 改为异步投递：立即返回，数据由原生 onNativeData 回推。
+         调用方（boot 的 1s/4s/12s 定时器、点击定位刷新）都不使用返回值。 */
+      window.ZeekrBridge.refresh = function(){
+        callAsync('refresh', Array.prototype.slice.call(arguments));
+        return '';
+      };
     })();
     """
 

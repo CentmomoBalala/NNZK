@@ -107,7 +107,7 @@ final class Bridge {
         case "diagPath":
             return "ios-no-diag-file"
         default:
-            return err("unknown method \(method)")
+            return err("unknown method [\(method)] args=\(args.count)")
         }
     }
 

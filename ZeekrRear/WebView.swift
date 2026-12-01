@@ -3,8 +3,8 @@ import UIKit
 import WebKit
 
 /// WKWebView 容器。
-/// WKWebView 直接当控制器的根视图（view = webView），尺寸由外层布局给定，
-/// 不再手动钉 frame（钉 frame 会和安全区打架，导致状态栏被内容盖住）。
+/// WKWebView 直接当控制器的根视图（view = webView），铺满整屏（含状态栏下方）。
+/// 页面内的安全区由 JS 变量 --sat/--sab 补齐，避免状态栏压住内容。
 struct WebViewBox: UIViewControllerRepresentable {
 
     static var current: WKWebView?
@@ -44,20 +44,33 @@ struct WebViewBox: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     /// 垫片：
-    /// ① 长按不出系统菜单（contextmenu / touch-callout / 图片拖拽）
-    /// ② ZeekrBridge 走本地 HTTP 同步调用（含 goDashboard）
+    /// ① 长按不出系统菜单（禁用文本选择 + callout + 图片拖拽，输入框保留）
+    /// ② 安全区补偿（--sat / --sab），页面满屏但不被状态栏/小白条压住
+    /// ③ ZeekrBridge 走本地 HTTP 同步调用（含 goDashboard）
     static let shim = """
     (function(){
       function killMenu(){
         try{
           document.addEventListener('contextmenu', function(e){ e.preventDefault(); return false; }, true);
           var st=document.createElement('style');
-          st.textContent='*{-webkit-touch-callout:none!important;-webkit-user-drag:none!important;}'
-            +'input,textarea{-webkit-user-select:text!important;user-select:text!important;}';
+          st.textContent=
+            '*{-webkit-user-select:none!important;user-select:none!important;'
+            +'-webkit-touch-callout:none!important;-webkit-user-drag:none!important;}'
+            +'input,textarea,select,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;}'
+            +'body{padding-top:var(--sat,0px)!important;padding-bottom:var(--sab,0px)!important;}';
           (document.head||document.documentElement).appendChild(st);
+          if(document.documentElement) document.documentElement.style.setProperty('-webkit-user-select','none','important');
+          if(document.body) document.body.style.setProperty('-webkit-user-select','none','important');
         }catch(e){}
       }
       if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', killMenu); } else { killMenu(); }
+      window.__sai=function(t,b){
+        try{
+          var r=document.documentElement.style;
+          r.setProperty('--sat', t+'px');
+          r.setProperty('--sab', b+'px');
+        }catch(e){}
+      };
       window.ZeekrBridge = window.ZeekrBridge || {};
       function call(method, args){
         try {
@@ -78,7 +91,7 @@ struct WebViewBox: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 
-        /// 长按链接/图片不弹预览菜单（iOS 13+）
+        /// 长按链接/图片不弹预览菜单
         @available(iOS 13.0, *)
         func webView(_ webView: WKWebView,
                      contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo,
@@ -106,10 +119,11 @@ struct WebViewBox: UIViewControllerRepresentable {
     }
 }
 
-/// 只负责把 WKWebView 当根视图（尺寸交给外层布局，含安全区）
+/// 把 WKWebView 当根视图；把安全区数值推给页面（页面用 --sat/--sab 留白）
 final class WebHostController: UIViewController {
 
     let webView: WKWebView
+    private var lastInsets = UIEdgeInsets(top: -1, left: -1, bottom: -1, right: -1)
 
     init(webView: WKWebView) {
         self.webView = webView
@@ -120,5 +134,23 @@ final class WebHostController: UIViewController {
 
     override func loadView() {
         view = webView
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        pushInsets()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        pushInsets()
+    }
+
+    private func pushInsets() {
+        let i = view.safeAreaInsets
+        guard i != lastInsets else { return }
+        lastInsets = i
+        let js = "window.__sai&&window.__sai(\(Int(i.top.rounded())),\(Int(i.bottom.rounded())))"
+        webView.evaluateJavaScript(js, completionHandler: nil)
     }
 }

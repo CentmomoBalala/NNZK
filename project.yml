@@ -1,0 +1,31 @@
+name: ZeekrRear
+options:
+  bundleIdPrefix: com.zeekr.rear
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  ZeekrRear:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZeekrRear
+        excludes:
+          - "Assets/**"
+          - "Assets.zip"
+          - "Info.plist"
+      - path: ZeekrRear/Assets
+        buildPhase: resources
+        type: folder
+    settings:
+      base:
+        # 关键：用我们手写的 Info.plist，不让 XcodeGen 重新生成
+        # （之前写的是 info: path:，生成时把 UILaunchScreen / UILaunchStoryboardName 全冲掉了
+        #   → 系统按"老应用"兼容模式跑 → 320x480 画布 + 上下黑边 + 字放大）
+        INFOPLIST_FILE: ZeekrRear/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.zeekr.rear.app
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        # 只做 iPhone，避免 iPad 兼容模式再引入一套画布规则
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UIStatusBarHidden: YES

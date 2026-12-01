@@ -47,5 +47,19 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于展示车辆位置</string>
+	<!-- 供 Scriptable 小组件点击直接唤起本 App（w.url = zeekrctrl://open） -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>com.zeekr.rear.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>zeekrctrl</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

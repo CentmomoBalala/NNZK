@@ -46,6 +46,10 @@ jobs:
           plutil -p "$APP/Info.plist"
           plutil -p "$APP/Info.plist" | grep -q "UILaunchScreen" \
             || { echo "::error::包内 Info.plist 没有 UILaunchScreen → 会退化成 320x480 兼容模式"; exit 1; }
+          plutil -p "$APP/Info.plist" | grep -q "极氪车控" \
+            || { echo "::error::显示名不是 极氪车控（检查 Info.plist CFBundleDisplayName）"; exit 1; }
+          test -f "$APP/Assets.car" \
+            || { echo "::error::没有 Assets.car → AppIcon 没编进包（检查 ZeekrRear/Assets.xcassets）"; exit 1; }
           ls -d "$APP/LaunchScreen.storyboardc" || echo "::warning::LaunchScreen.storyboard 未编入包（UILaunchScreen 仍在，可忽略）"
           du -sh "$APP"
 

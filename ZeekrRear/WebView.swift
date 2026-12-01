@@ -68,7 +68,10 @@ struct WebViewBox: UIViewControllerRepresentable {
     /// ③ ZeekrBridge 走本地 HTTP 同步调用（含 goDashboard）
     static let shimTemplate = """
     (function(){
-      /* 首帧就把安全区写进 CSS 变量（值由原生烘进来），避免加载后再改 padding 造成跳动 */
+      /* 只在顶层文档补安全区；iframe（车模/座舱 3D）必须保持满幅，
+         否则画布被压下 59pt，车模会"跑到卡片偏下" */
+      var IS_TOP=false;
+      try{ IS_TOP=(window.top===window.self); }catch(e){ IS_TOP=false; }
       try{
         var de=document.documentElement;
         if(de){ de.style.setProperty('--sat','__SAT__'); de.style.setProperty('--sab','__SAB__'); }
@@ -83,7 +86,7 @@ struct WebViewBox: UIViewControllerRepresentable {
             '*{-webkit-user-select:none!important;user-select:none!important;'
             +'-webkit-touch-callout:none!important;-webkit-user-drag:none!important;}'
             +'input,textarea,select,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;}'
-            +'body{padding-top:var(--sat,__SAT__)!important;padding-bottom:var(--sab,__SAB__)!important;}';
+            +(IS_TOP ? 'body{padding-top:var(--sat,__SAT__)!important;padding-bottom:var(--sab,__SAB__)!important;}' : '');
           (document.head||document.documentElement).appendChild(st);
           if(document.documentElement) document.documentElement.style.setProperty('-webkit-user-select','none','important');
           if(document.body) document.body.style.setProperty('-webkit-user-select','none','important');

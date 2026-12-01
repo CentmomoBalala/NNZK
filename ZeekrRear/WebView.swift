@@ -9,10 +9,26 @@ struct WebViewBox: UIViewControllerRepresentable {
 
     static var current: WKWebView?
 
+    /// 取当前窗口安全区（创建 WKWebView 时窗口已存在）
+    static func currentInsets() -> (top: Int, bottom: Int) {
+        var t: CGFloat = 59, b: CGFloat = 34
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+           let win = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first {
+            let i = win.safeAreaInsets
+            if i.top > 0 { t = i.top }
+            if i.bottom > 0 { b = i.bottom }
+        }
+        return (Int(t.rounded()), Int(b.rounded()))
+    }
+
     func makeUIViewController(context: Context) -> WebHostController {
         let cfg = WKWebViewConfiguration()
+        // 安全区数值在创建时就烘进脚本：首帧就有正确 padding，
+        // 不会在入场动画播放中途改 body 内边距（那会造成车模型下跳 + 掉帧）
+        let insets = WebViewBox.currentInsets()
         cfg.userContentController.addUserScript(WKUserScript(
-            source: Self.shim, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+            source: Self.shim(sat: insets.top, sab: insets.bottom),
+            injectionTime: .atDocumentStart, forMainFrameOnly: false))
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
 
@@ -50,9 +66,16 @@ struct WebViewBox: UIViewControllerRepresentable {
     /// ① 长按不出系统菜单（禁用文本选择 + callout + 图片拖拽，输入框保留）
     /// ② 安全区补偿（--sat / --sab），页面满屏但不被状态栏/小白条压住
     /// ③ ZeekrBridge 走本地 HTTP 同步调用（含 goDashboard）
-    static let shim = """
+    static let shimTemplate = """
     (function(){
+      /* 首帧就把安全区写进 CSS 变量（值由原生烘进来），避免加载后再改 padding 造成跳动 */
+      try{
+        var de=document.documentElement;
+        if(de){ de.style.setProperty('--sat','__SAT__'); de.style.setProperty('--sab','__SAB__'); }
+      }catch(e){}
+      var _menuDone=false;
       function killMenu(){
+        if(_menuDone) return; _menuDone=true;
         try{
           document.addEventListener('contextmenu', function(e){ e.preventDefault(); return false; }, true);
           var st=document.createElement('style');
@@ -60,13 +83,15 @@ struct WebViewBox: UIViewControllerRepresentable {
             '*{-webkit-user-select:none!important;user-select:none!important;'
             +'-webkit-touch-callout:none!important;-webkit-user-drag:none!important;}'
             +'input,textarea,select,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;}'
-            +'body{padding-top:calc(var(--sat,0px) + 14px)!important;padding-bottom:calc(var(--sab,0px) + 10px)!important;}';
+            +'body{padding-top:var(--sat,__SAT__)!important;padding-bottom:var(--sab,__SAB__)!important;}';
           (document.head||document.documentElement).appendChild(st);
           if(document.documentElement) document.documentElement.style.setProperty('-webkit-user-select','none','important');
           if(document.body) document.body.style.setProperty('-webkit-user-select','none','important');
         }catch(e){}
       }
-      if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded', killMenu); } else { killMenu(); }
+      /* documentStart 就注入样式，body 一创建就带着正确 padding，加载后不再改布局 */
+      killMenu();
+      document.addEventListener('DOMContentLoaded', killMenu);
       window.__sai=function(t,b){
         try{
           var r=document.documentElement.style;
@@ -91,6 +116,12 @@ struct WebViewBox: UIViewControllerRepresentable {
       });
     })();
     """
+
+    static func shim(sat: Int, sab: Int) -> String {
+        shimTemplate
+            .replacingOccurrences(of: "__SAT__", with: "\(sat)px")
+            .replacingOccurrences(of: "__SAB__", with: "\(sab)px")
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
 

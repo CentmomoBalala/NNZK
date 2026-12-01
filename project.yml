@@ -23,9 +23,10 @@ targets:
         #   → 系统按"老应用"兼容模式跑 → 320x480 画布 + 上下黑边 + 字放大）
         INFOPLIST_FILE: ZeekrRear/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: com.zeekr.rear.app
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "2"
         SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 只做 iPhone，避免 iPad 兼容模式再引入一套画布规则
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_KEY_UIStatusBarHidden: YES

@@ -31,12 +31,15 @@ struct WebViewBox: UIViewControllerRepresentable {
         WebViewBox.current = wv
         Bridge.shared.eval = { [weak wv] code in wv?.evaluateJavaScript(code, completionHandler: nil) }
 
+        let vc = WebHostController(webView: wv)
+        context.coordinator.host = vc
+
         let target = URL(string: "\(Bridge.shared.baseURLStr)/zeekr-app.html")
         DispatchQueue.main.async {
             if let url = target { wv.load(URLRequest(url: url)) }
             Bridge.shared.startPolling()
         }
-        return WebHostController(webView: wv)
+        return vc
     }
 
     func updateUIViewController(_ vc: WebHostController, context: Context) {}
@@ -57,7 +60,7 @@ struct WebViewBox: UIViewControllerRepresentable {
             '*{-webkit-user-select:none!important;user-select:none!important;'
             +'-webkit-touch-callout:none!important;-webkit-user-drag:none!important;}'
             +'input,textarea,select,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;}'
-            +'body{padding-top:var(--sat,0px)!important;padding-bottom:var(--sab,0px)!important;}';
+            +'body{padding-top:calc(var(--sat,0px) + 14px)!important;padding-bottom:calc(var(--sab,0px) + 10px)!important;}';
           (document.head||document.documentElement).appendChild(st);
           if(document.documentElement) document.documentElement.style.setProperty('-webkit-user-select','none','important');
           if(document.body) document.body.style.setProperty('-webkit-user-select','none','important');
@@ -90,6 +93,21 @@ struct WebViewBox: UIViewControllerRepresentable {
     """
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+
+        weak var host: WebHostController?
+
+        /// 页面每次加载完成都重推一次安全区：
+        /// 首次 push 往往发生在页面还不存在（或 view 尚未 attach，insets=0），变量会丢 →
+        /// 表现为"logo 藏在状态栏下"，转一次屏才恢复（转屏会触发 insets 变化并重推）。
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            host?.pushInsets(force: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                self?.host?.pushInsets(force: true)
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                self?.host?.pushInsets(force: true)
+            }
+        }
 
         /// 长按链接/图片不弹预览菜单
         @available(iOS 13.0, *)
@@ -136,6 +154,11 @@ final class WebHostController: UIViewController {
         view = webView
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        pushInsets(force: true)
+    }
+
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         pushInsets()
@@ -146,9 +169,12 @@ final class WebHostController: UIViewController {
         pushInsets()
     }
 
-    private func pushInsets() {
-        let i = view.safeAreaInsets
-        guard i != lastInsets else { return }
+    func pushInsets(force: Bool = false) {
+        var i = view.safeAreaInsets
+        // view 还没 attach 时取窗口的安全区兜底
+        if i.top <= 0, let w = view.window { i = w.safeAreaInsets }
+        guard i.top > 0 || i.bottom > 0 || force else { return }
+        guard force || i != lastInsets else { return }
         lastInsets = i
         let js = "window.__sai&&window.__sai(\(Int(i.top.rounded())),\(Int(i.bottom.rounded())))"
         webView.evaluateJavaScript(js, completionHandler: nil)

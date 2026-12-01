@@ -142,12 +142,26 @@ final class ZeekrClient {
         let url = Self.withQuery(Self.GW2_BASE + path, params)
         let resp = try Http.request(method, url, gw2Headers(method, path, params, body), body, Self.TIMEOUT)
         let o = try Self.parse(resp)
-        let code = o["code"] as? String ?? ""
+        let code = Self.codeOf(o)
         if code != "000000" && code != "1000" {
+            let msg = (o["msg"] as? String) ?? (o["message"] as? String) ?? ""
             throw NSError(domain: "gw2", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                "GW2 \(code) \(o["msg"] ?? o["message"] ?? "")"])
+                "GW2 \(code.isEmpty ? "无code" : code) \(msg) | \(method) \(path) | \(Self.snippet(resp))"])
         }
         return o
+    }
+
+    /// code 可能是字符串 "000000"，也可能是数字 1000 —— 都要认
+    static func codeOf(_ o: [String: Any]) -> String {
+        if let s = o["code"] as? String { return s }
+        if let n = o["code"] as? NSNumber { return n.stringValue }
+        return ""
+    }
+
+    /// 错误里带一小段原始响应，便于下次一眼定位
+    static func snippet(_ s: String) -> String {
+        let t = s.replacingOccurrences(of: "\n", with: " ")
+        return t.count > 160 ? String(t.prefix(160)) + "…" : t
     }
 
     // =================== GW3 ===================
@@ -203,7 +217,7 @@ final class ZeekrClient {
             ]
             let r = try gw3("POST", "/ms-user-auth/v1.0/auth/login", nil,
                             Self.json(b), nil, nil)
-            let code = r["code"] as? String ?? ""
+            let code = Self.codeOf(r)
             guard code == "000000" else {
                 lastGw3Error = "GW3 登录被拒 \(code) \(r["msg"] ?? "")"; return
             }
@@ -221,7 +235,7 @@ final class ZeekrClient {
     private func gw3FirstVin() throws -> String? {
         let r = try gw3("GET", "/ms-app-bff/api/v3.0/veh/vehicle-list",
                         ["needSharedCar": "true"], nil, nil, gw3Token ?? jwt)
-        let code = r["code"] as? String ?? ""
+        let code = Self.codeOf(r)
         guard code == "000000" else {
             throw NSError(domain: "gw3", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "GW3 列表 \(code) \(r["msg"] ?? "")"])
@@ -245,7 +259,7 @@ final class ZeekrClient {
     private func gw3Status(_ v: String) throws -> [String: Any] {
         let r = try gw3("GET", "/ms-vehicle-status/api/v1.0/vehicle/status/latest",
                         ["latest": "", "target": "new"], nil, v, gw3Token)
-        let code = r["code"] as? String ?? ""
+        let code = Self.codeOf(r)
         guard code == "000000" else {
             throw NSError(domain: "gw3", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "GW3 车况 \(code) \(r["msg"] ?? "")"])
@@ -258,7 +272,7 @@ final class ZeekrClient {
     func sendSms(_ phone: String, _ region: String) throws -> [String: Any] {
         let p = ["mobile": phone, "x_ca_time": Self.ts(), "regionCode": region]
         let o = try gw1("GET", "/zeekrlife-app-user/v1/user/pub/sms/authCode", p, nil)
-        let code = o["code"] as? String ?? ""
+        let code = Self.codeOf(o)
         guard code == "000000" else {
             throw NSError(domain: "sms", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "\(o["msg"] ?? "发送失败：\(code)")"])
@@ -273,7 +287,7 @@ final class ZeekrClient {
             "skipSmsCode": "0", "regionCode": region, "ip": "192.168.1.1"
         ]
         let login = try gw1("POST", "/zeekrlife-app-user/v1/user/pub/login/mobile", nil, Self.json(body))
-        guard (login["code"] as? String ?? "") == "000000" else {
+        guard Self.codeOf(login) == "000000" else {
             throw NSError(domain: "login", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "\(login["msg"] ?? "验证码校验失败")"])
         }

@@ -18,11 +18,11 @@ struct ZeekrRearApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                Color(red: 0.05, green: 0.08, blue: 0.12).ignoresSafeArea()
+                // 跟随系统深浅色：浅色=白底，深色=黑底（与启动页 systemBackground 一致）
+                Color(.systemBackground).ignoresSafeArea()
                 WebViewBox()          // 满屏；安全区由 --sat/--sab 在页面内补偿
             }
             .ignoresSafeArea()
-            .preferredColorScheme(.dark)
             // 原生小组件点击 → zeekrctrl://open → 唤起本 App，顺便刷一次车况
             .onOpenURL { _ in
                 Bridge.shared.kickFetch()

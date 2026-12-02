@@ -28,6 +28,19 @@ extension Color {
 
 // MARK: - 4×4 布局（比例照搬 Scriptable 版：logo 右上 → 车图 → 续航/电量 → 进度条 → 位置时间）
 
+
+/// UIKit 毛玻璃（UIVisualEffectView）。SwiftUI 的 .ultraThinMaterial 在 WidgetKit 里常被系统压成白块，
+/// UIKit 的 UIVisualEffectView 不受这个限制，是 KOCO 那种透壁纸玻璃的正确做法。
+struct ZWBlur: UIViewRepresentable {
+    var style: UIBlurEffect.Style = .systemUltraThinMaterial
+    func makeUIView(context: Context) -> UIVisualEffectView {
+        let v = UIVisualEffectView(effect: UIBlurEffect(style: style))
+        v.backgroundColor = .clear
+        return v
+    }
+    func updateUIView(_ uiView: UIVisualEffectView, context: Context) {}
+}
+
 struct ZeekrWidgetView: View {
 
     let entry: ZWEntry
@@ -36,10 +49,11 @@ struct ZeekrWidgetView: View {
 
     var body: some View {
         ZStack {
-            // 玻璃层（KOCO 式）：半透明材质 + 圆角 + 边缘高光
-            RoundedRectangle(cornerRadius: 20)
-                .fill(.ultraThinMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.18), lineWidth: 0.5))
+            // 玻璃层：UIKit UIVisualEffectView（SwiftUI 材质在 widget 里被系统压白，UIKit 不会）
+            ZWBlur(style: .systemUltraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.2), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.1), radius: 10)
         VStack(alignment: .leading, spacing: 0) {
 
             // 顶行：右侧 ZEEKR 字标

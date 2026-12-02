@@ -35,6 +35,11 @@ struct ZeekrWidgetView: View {
     private var d: ZWData? { entry.data }
 
     var body: some View {
+        ZStack {
+            // 玻璃层（KOCO 式）：半透明材质 + 圆角 + 边缘高光
+            RoundedRectangle(cornerRadius: 20)
+                .fill(.ultraThinMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.18), lineWidth: 0.5))
         VStack(alignment: .leading, spacing: 0) {
 
             // 顶行：右侧 ZEEKR 字标
@@ -176,4 +181,5 @@ struct ZeekrWidgetView: View {
                 .lineLimit(1)
         }
     }
-}
+        }   // ZStack 玻璃层
+    }

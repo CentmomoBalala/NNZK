@@ -237,10 +237,11 @@ struct ZeekrStatusWidget: Widget {
 /// 把材质压成不透明深色块，所以"不玻璃也不半透明"。现在只留 ultraThinMaterial：
 /// 它随系统深浅色/壁纸自适应，iOS 26 上系统会再套一层 Liquid Glass 质感。
 struct ZWGlassBackground: View {
-    // Apple 禁止 widget 全透明（可读性），Color.clear 会被系统强制成白底。
-    // ultraThinMaterial = 能做到的最"透明"：半透明磨砂，壁纸透出来。
+    // Apple 禁止 widget 全透明（Color.clear 会被强制白底）。ultraThinMaterial 在部分设备被压白，
+    // 这里用 .regularMaterial（半透明更明显）+ 强制浅色，最大化透出壁纸。
     var body: some View {
-        Rectangle().fill(.ultraThinMaterial)
+        Rectangle().fill(.regularMaterial)
+            .environment(\.colorScheme, .light)
     }
 }
 
@@ -250,7 +251,8 @@ extension View {
         // iOS 26+ 必须用 containerBackground API（不写系统会警告 "Please adopt containerBackground API"）
         // 玻璃材质在 ZWGlassBackground 里（.liquidGlass / .ultraThinMaterial）
         if #available(iOS 17.0, *) {
-            self.containerBackground(for: .widget) { ZWGlassBackground() }
+            // KOCO 式玻璃的关键：containerBackground 用 clear，玻璃层放内容 body 的 ZStack
+            self.containerBackground(.clear, for: .widget)
         } else {
             self.background(ZC.solidBg)
         }

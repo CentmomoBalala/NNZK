@@ -49,6 +49,7 @@ targets:
       # 车图 + ZEEKR 字标随包打进去，取图不花扩展时间
       - path: ZeekrWidget/Resources
         buildPhase: resources
+      - path: ZeekrWidget/Assets.xcassets
     settings:
       base:
         INFOPLIST_FILE: ZeekrWidget/Info.plist

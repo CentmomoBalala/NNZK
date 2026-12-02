@@ -58,10 +58,10 @@ struct ZeekrWidgetView: View {
                 HStack {
                     Spacer(minLength: 0)
                     VStack(spacing: 6) {
-                        Text("暂无数据").font(.system(size: 13, weight: .medium)).shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.gray)
+                        Text("暂无数据").font(.system(size: 13, weight: .medium)).foregroundColor(ZC.gray)
                         Text(hint(entry.note))
                             .font(.system(size: 10))
-                            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.gray2)
+                            .foregroundColor(ZC.gray2)
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
                     }
@@ -95,7 +95,7 @@ struct ZeekrWidgetView: View {
         } else {
             Text("Z E E K R")
                 .font(.system(size: 13, weight: .medium))
-                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.text)
+                .foregroundColor(ZC.text)
         }
     }
 
@@ -110,7 +110,7 @@ struct ZeekrWidgetView: View {
         } else {
             HStack {
                 Spacer(minLength: 0)
-                Text("007GT").font(.system(size: 26, weight: .bold)).shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.gray)
+                Text("007GT").font(.system(size: 26, weight: .bold)).foregroundColor(ZC.gray)
                 Spacer(minLength: 0)
             }
         }
@@ -120,14 +120,14 @@ struct ZeekrWidgetView: View {
         HStack(alignment: .bottom, spacing: 5) {
             Text(d.rangeKm)
                 .font(.system(size: 50, weight: .bold))
-                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.text)
+                .foregroundColor(ZC.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.bottom, -2)
 
             Text("km")
                 .font(.system(size: 15))
-                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.gray)
+                .foregroundColor(ZC.gray)
                 .padding(.bottom, 8)
 
             Spacer(minLength: 8)
@@ -135,7 +135,7 @@ struct ZeekrWidgetView: View {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(d.locked ? "锁车" : "未上锁")
                     .font(.system(size: 11, weight: .medium))
-                    .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(d.locked ? ZC.gray : ZC.greenSoft)
+                    .foregroundColor(d.locked ? ZC.gray : ZC.greenSoft)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color.white.opacity(0.13)))
@@ -143,12 +143,12 @@ struct ZeekrWidgetView: View {
                 if d.charging, let rm = d.remainingMinutes {
                     Text("约 \(Int(rm.rounded())) 分钟")
                         .font(.system(size: 9))
-                        .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.greenSoft)
+                        .foregroundColor(ZC.greenSoft)
                 }
 
                 Text("电量 \(d.percent)%")
                     .font(.system(size: 15, weight: .bold))
-                    .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.green)
+                    .foregroundColor(ZC.green)
             }
         }
     }
@@ -169,14 +169,14 @@ struct ZeekrWidgetView: View {
         HStack(spacing: 6) {
             Text(d.stale ? d.place + "（非实时）" : d.place)
                 .font(.system(size: 10))
-                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.gray)
+                .foregroundColor(ZC.gray)
                 .lineLimit(1)
 
             Spacer(minLength: 6)
 
             Text(d.clock)
                 .font(.system(size: 9))
-                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1).foregroundColor(ZC.gray2)
+                .foregroundColor(ZC.gray2)
                 .lineLimit(1)
         }
     }

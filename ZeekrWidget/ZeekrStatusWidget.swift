@@ -248,16 +248,8 @@ struct ZWGlassBackground: View {
 extension View {
     @ViewBuilder
     func zeekrWidgetGlass() -> some View {
-        // iOS 26+ 必须用 containerBackground API（不写系统会警告 "Please adopt containerBackground API"）
-        // 玻璃材质在 ZWGlassBackground 里（.liquidGlass / .ultraThinMaterial）
-        // KOCO 同款：containerBackground + Material.ultraThin
-        // 注意：必须用 iOS 27 SDK 编译（iOS 26 SDK 下 ultraThin 在 widget 里渲染成白块）
-        if #available(iOS 17.0, *) {
-            self.containerBackground(for: .widget) {
-                Rectangle().fill(.ultraThinMaterial)
-            }
-        } else {
-            self.background(ZC.solidBg)
-        }
+        // 透明背景：交给 Info.plist 的 NSWidgetBackgroundColorName
+        // （WidgetBackground 命名色 = 透明）。KOCO 的做法，不设 containerBackground。
+        self
     }
 }

@@ -26,6 +26,8 @@
 		<true/>
 	</dict>
 	<!-- WidgetKit 扩展：缺这一项，系统不会把 .appex 当成小组件（装上了但桌面里找不到） -->
+	<key>NSWidgetBackgroundColorName</key>
+	<string>WidgetBackground</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>

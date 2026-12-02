@@ -251,7 +251,7 @@ extension View {
         // iOS 26+ 必须用 containerBackground API（不写系统会警告 "Please adopt containerBackground API"）
         // 玻璃材质在 ZWGlassBackground 里（.liquidGlass / .ultraThinMaterial）
         if #available(iOS 17.0, *) {
-            // KOCO 式玻璃的关键：containerBackground 用 clear，玻璃层放内容 body 的 ZStack
+            // iOS 17+ 移除默认容器背景（通用透明方案）
             self.containerBackground(.clear, for: .widget)
         } else {
             self.background(ZC.solidBg)

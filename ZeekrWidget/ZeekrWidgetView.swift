@@ -28,17 +28,15 @@ extension Color {
 
 // MARK: - 4×4 布局（比例照搬 Scriptable 版：logo 右上 → 车图 → 续航/电量 → 进度条 → 位置时间）
 
-
-/// UIKit 毛玻璃（UIVisualEffectView）。SwiftUI 的 .ultraThinMaterial 在 WidgetKit 里常被系统压成白块，
-/// UIKit 的 UIVisualEffectView 不受这个限制，是 KOCO 那种透壁纸玻璃的正确做法。
-struct ZWBlur: UIViewRepresentable {
-    var style: UIBlurEffect.Style = .systemUltraThinMaterial
-    func makeUIView(context: Context) -> UIVisualEffectView {
-        let v = UIVisualEffectView(effect: UIBlurEffect(style: style))
-        v.backgroundColor = .clear
-        return v
+/// Liquid Glass（iOS 26/27）优先，旧系统回退毛玻璃
+struct ZWGlassSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: .rect(cornerRadius: 20))
+        } else {
+            content.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        }
     }
-    func updateUIView(_ uiView: UIVisualEffectView, context: Context) {}
 }
 
 struct ZeekrWidgetView: View {
@@ -48,12 +46,6 @@ struct ZeekrWidgetView: View {
     private var d: ZWData? { entry.data }
 
     var body: some View {
-        ZStack {
-            // 玻璃层：UIKit UIVisualEffectView（SwiftUI 材质在 widget 里被系统压白，UIKit 不会）
-            ZWBlur(style: .systemUltraThinMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
-                .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.2), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.1), radius: 10)
         VStack(alignment: .leading, spacing: 0) {
 
             // 顶行：右侧 ZEEKR 字标
@@ -89,8 +81,10 @@ struct ZeekrWidgetView: View {
         .padding(.horizontal, 18)
         .padding(.top, 15)
         .padding(.bottom, 14)
+        // Liquid Glass：iOS 26+ 系统玻璃（.glassEffect 修饰符，放在内容视图上）
+        // iOS 17-25 回退毛玻璃材质
+        .modifier(ZWGlassSurface())
     }
-    }   // body 闭合（ZStack 玻璃层 + VStack）
 
     // MARK: 部件
 
@@ -196,4 +190,5 @@ struct ZeekrWidgetView: View {
                 .lineLimit(1)
         }
     }
-    }
+    
+}

@@ -237,13 +237,9 @@ struct ZeekrStatusWidget: Widget {
 /// 把材质压成不透明深色块，所以"不玻璃也不半透明"。现在只留 ultraThinMaterial：
 /// 它随系统深浅色/壁纸自适应，iOS 26 上系统会再套一层 Liquid Glass 质感。
 struct ZWGlassBackground: View {
+    // 全透明背景（小组件直接透出壁纸），文字靠阴影保证可读
     var body: some View {
-        if #available(iOS 26.0, *) {
-            // iOS 26/27 系统级 Liquid Glass（LiquidMaterial 修饰符，必须在 containerBackground 里）
-            Rectangle().fill(.liquidGlass(thickness: .medium))
-        } else {
-            Rectangle().fill(.ultraThinMaterial)
-        }
+        Color.clear
     }
 }
 

@@ -66,6 +66,8 @@ final class Bridge {
                 self.lastJson = s
                 // 与安卓一致的回推入口
                 self.js("(window.onNativeData||function(){})(" + s + ")")
+                // 关键：推到 ECS relay，小组件 /api/widget 才读得到（否则登录多少次都"暂无数据"）
+                self.pushToRelay(s)
             }
             self.lock.lock(); self.inFlight = false; self.lock.unlock()
         }
@@ -75,6 +77,16 @@ final class Bridge {
         DispatchQueue.main.async { [weak self] in
             self?.eval?(code)
         }
+    }
+
+    /// 把取数结果推到 ECS relay（阿里云 8.133.211.86），小组件从那里读
+    private func pushToRelay(_ json: String) {
+        guard let url = URL(string: "http://8.133.211.86:8000/api/upload?slot=default") else { return }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = Data(json.utf8)
+        URLSession.shared.dataTask(with: req).resume()
     }
 
     // ---- JS 桥方法（prompt 垫片按名字分发）----

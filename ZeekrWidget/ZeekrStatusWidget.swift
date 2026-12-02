@@ -6,7 +6,7 @@ import UIKit
 // MARK: - 配置（与 Scriptable 版共用同一份 relay 接口，改这里即可）
 
 enum ZWConfig {
-    static let relay = "https://zeekr-lab-apk.app.workbuddy.host"
+    static let relay = "http://8.133.211.86:8000"   // 阿里云 ECS（宝塔）跑 server.py
     static let key = "zeekr-own-key"
     static let sharecode = "LHWESWSEDR"
     static let slot = "widget"

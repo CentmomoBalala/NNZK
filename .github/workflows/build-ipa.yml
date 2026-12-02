@@ -5,32 +5,24 @@ on:
     branches: [main]
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27   # macOS 26 + Xcode 27（iOS 27 SDK）；macos-latest 只到 Xcode 26.5
     steps:
       - uses: actions/checkout@v5
 
       # 关键：iOS 27 SDK 才让 Material.ultraThin 在 widget 里渲染成真液态玻璃
-      # 用 iOS 26 SDK 编译出来是白块（KOCO 用 iphoneos27.2 构建，验证过）
-      - name: Select Xcode 27 (iOS 27 SDK)
+      # xcode-27 镜像默认 Xcode 27；这里校验 SDK 版本，避免又跑成 26 编译出白块
+      - name: Verify iOS 27 SDK
         run: |
           set -euo pipefail
           echo "--- 可用 Xcode ---"
           ls -d /Applications/Xcode*.app 2>/dev/null || true
-          PICK=""
-          for v in 27.2 27.1 27.0 27; do
-            if [ -d "/Applications/Xcode_${v}.app" ]; then PICK="/Applications/Xcode_${v}.app"; break; fi
-          done
-          if [ -z "$PICK" ]; then
-            PICK=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1 || true)
-          fi
-          if [ -z "$PICK" ]; then
-            echo "::error::找不到 Xcode 27（iOS 27 SDK）。小组件液态玻璃需要 iOS 27 SDK 编译。"
-            echo "::error::请在 runner 上安装 Xcode 27，或改用支持 iOS 27 SDK 的 macos runner。"
-            exit 1
-          fi
-          sudo xcode-select -s "$PICK"
-          xcodebuild -version
-          echo "SDK: $(xcrun --sdk iphoneos --show-sdk-version)"
+          xcodebuild -version || true
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null || echo 0)
+          echo "SDK: $SDK"
+          case "$SDK" in
+            27.*) echo "iOS 27 SDK ✓" ;;
+            *) echo "::error::当前 SDK=$SDK，不是 27.x。小组件液态玻璃需要 iOS 27 SDK（runs-on: xcode-27）"; exit 1 ;;
+          esac
 
       - name: Install XcodeGen
         run: brew install xcodegen

@@ -43,6 +43,10 @@ struct WebViewBox: UIViewControllerRepresentable {
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.scrollView.contentInset = .zero
         wv.scrollView.scrollIndicatorInsets = .zero
+        // 关闭系统滚动阴影（iOS ScrollView 边界阴影，横贯底部的灰色渐变）
+        wv.scrollView.clipsToBounds = true
+        wv.scrollView.layer.shadowOpacity = 0
+        wv.layer.shadowOpacity = 0
 
         WebViewBox.current = wv
         Bridge.shared.eval = { [weak wv] code in wv?.evaluateJavaScript(code, completionHandler: nil) }

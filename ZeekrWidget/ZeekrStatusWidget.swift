@@ -129,8 +129,15 @@ enum ZWAPI {
                     ZWCache.save(data)
                     return (d, nil)
                 }
-                // 结构里没有 battery：多半是 relay 在报「未登录 / 会话过期」
-                let msg = (obj["msg"] as? String) ?? (obj["err"] as? String) ?? "响应异常 (HTTP \(code))"
+                // 结构里没有 battery：分清是 relay 空数据还是字段不符
+                let msg: String
+                if obj.isEmpty {
+                    msg = "relay 暂无数据（请在 App 内登录取数）"
+                } else if let m = (obj["msg"] as? String) ?? (obj["err"] as? String) {
+                    msg = m
+                } else {
+                    msg = "响应异常 (HTTP \(code))：字段不符"
+                }
                 var cached = ZWCache.load()
                 cached?.stale = true
                 cached?.err = msg
@@ -231,7 +238,13 @@ struct ZeekrStatusWidget: Widget {
 /// 它随系统深浅色/壁纸自适应，iOS 26 上系统会再套一层 Liquid Glass 质感。
 struct ZWGlassBackground: View {
     var body: some View {
-        Rectangle().fill(.ultraThinMaterial)
+        if #available(iOS 26.0, *) {
+            // iOS 26/27 系统级 Liquid Glass（.glassEffect，非渐变兜底）
+            Rectangle()
+                .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
     }
 }
 

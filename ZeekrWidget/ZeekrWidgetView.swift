@@ -76,6 +76,7 @@ struct ZeekrWidgetView: View {
         .padding(.top, 15)
         .padding(.bottom, 14)
     }
+    }   // body 闭合（ZStack 玻璃层 + VStack）
 
     // MARK: 部件
 
@@ -181,5 +182,4 @@ struct ZeekrWidgetView: View {
                 .lineLimit(1)
         }
     }
-        }   // ZStack 玻璃层
     }

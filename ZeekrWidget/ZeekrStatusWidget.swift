@@ -238,19 +238,21 @@ struct ZeekrStatusWidget: Widget {
 /// 它随系统深浅色/壁纸自适应，iOS 26 上系统会再套一层 Liquid Glass 质感。
 struct ZWGlassBackground: View {
     var body: some View {
-        // iOS 17-25 用材质玻璃；iOS 26+ 走"不设 containerBackground"（系统 Liquid Glass）
-        Rectangle().fill(.ultraThinMaterial)
+        if #available(iOS 26.0, *) {
+            // iOS 26/27 系统级 Liquid Glass（LiquidMaterial 修饰符，必须在 containerBackground 里）
+            Rectangle().fill(.liquidGlass(thickness: .medium))
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
     }
 }
 
 extension View {
     @ViewBuilder
     func zeekrWidgetGlass() -> some View {
-        if #available(iOS 26.0, *) {
-            // iOS 26/27 系统级 Liquid Glass：不设 containerBackground，系统自动给玻璃背景。
-            // 千万别在 containerBackground 放 Rectangle/.glassEffect（会渲染成不透明白块，盖掉系统玻璃）。
-            self
-        } else if #available(iOS 17.0, *) {
+        // iOS 26+ 必须用 containerBackground API（不写系统会警告 "Please adopt containerBackground API"）
+        // 玻璃材质在 ZWGlassBackground 里（.liquidGlass / .ultraThinMaterial）
+        if #available(iOS 17.0, *) {
             self.containerBackground(for: .widget) { ZWGlassBackground() }
         } else {
             self.background(ZC.solidBg)

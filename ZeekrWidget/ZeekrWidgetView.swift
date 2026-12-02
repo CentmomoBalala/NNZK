@@ -28,6 +28,7 @@ extension Color {
 
 // MARK: - 4×4 布局（比例照搬 Scriptable 版：logo 右上 → 车图 → 续航/电量 → 进度条 → 位置时间）
 
+
 struct ZeekrWidgetView: View {
 
     let entry: ZWEntry
@@ -35,6 +36,8 @@ struct ZeekrWidgetView: View {
     private var d: ZWData? { entry.data }
 
     var body: some View {
+        ZStack {
+            // 不画材质，玻璃交给系统
         VStack(alignment: .leading, spacing: 0) {
 
             // 顶行：右侧 ZEEKR 字标
@@ -70,7 +73,7 @@ struct ZeekrWidgetView: View {
         .padding(.horizontal, 18)
         .padding(.top, 15)
         .padding(.bottom, 14)
-        // 不画任何材质——Liquid Glass 由系统渲染（StackOverflow: widget 无法编程控制 glass）
+        }
     }
 
     // MARK: 部件

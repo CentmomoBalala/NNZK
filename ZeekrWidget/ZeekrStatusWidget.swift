@@ -250,9 +250,12 @@ extension View {
     func zeekrWidgetGlass() -> some View {
         // iOS 26+ 必须用 containerBackground API（不写系统会警告 "Please adopt containerBackground API"）
         // 玻璃材质在 ZWGlassBackground 里（.liquidGlass / .ultraThinMaterial）
+        // KOCO 同款：containerBackground + Material.ultraThin
+        // 注意：必须用 iOS 27 SDK 编译（iOS 26 SDK 下 ultraThin 在 widget 里渲染成白块）
         if #available(iOS 17.0, *) {
-            // iOS 17+ 移除默认容器背景（通用透明方案）
-            self.containerBackground(.clear, for: .widget)
+            self.containerBackground(for: .widget) {
+                Rectangle().fill(.ultraThinMaterial)
+            }
         } else {
             self.background(ZC.solidBg)
         }

@@ -248,8 +248,10 @@ struct ZWGlassBackground: View {
 extension View {
     @ViewBuilder
     func zeekrWidgetGlass() -> some View {
-        // 透明背景：交给 Info.plist 的 NSWidgetBackgroundColorName
-        // （WidgetBackground 命名色 = 透明）。KOCO 的做法，不设 containerBackground。
-        self
+        // 必须设 containerBackground（不设系统会报 "Please adopt containerBackground API"）
+        // 但内容用透明，配合 Info.plist 的 NSWidgetBackgroundColorName = WidgetBackground(alpha 0)
+        self.containerBackground(for: .widget) {
+            Color.clear
+        }
     }
 }

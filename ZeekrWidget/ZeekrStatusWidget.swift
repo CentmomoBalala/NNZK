@@ -250,8 +250,10 @@ extension View {
     func zeekrWidgetGlass() -> some View {
         // iOS 17+ 才支持 containerBackground；deployment target 是 15.0，必须收进 #available
         if #available(iOS 17.0, *) {
+            // KOCO 组合：containerBackground 用 Material.ultraThin，同时 Info.plist 有
+            // NSWidgetBackgroundColorName=WidgetBackground（alpha 0）兜底
             self.containerBackground(for: .widget) {
-                Color.clear
+                Rectangle().fill(Material.ultraThin)
             }
         } else {
             self

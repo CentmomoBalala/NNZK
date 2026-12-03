@@ -2,7 +2,7 @@ name: ZeekrRear
 options:
   bundleIdPrefix: com.zeekr.rear
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "26.0"
 targets:
   ZeekrRear:
     type: application

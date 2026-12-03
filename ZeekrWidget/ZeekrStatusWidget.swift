@@ -248,10 +248,13 @@ struct ZWGlassBackground: View {
 extension View {
     @ViewBuilder
     func zeekrWidgetGlass() -> some View {
-        // 必须设 containerBackground（不设系统会报 "Please adopt containerBackground API"）
-        // 但内容用透明，配合 Info.plist 的 NSWidgetBackgroundColorName = WidgetBackground(alpha 0)
-        self.containerBackground(for: .widget) {
-            Color.clear
+        // iOS 17+ 才支持 containerBackground；deployment target 是 15.0，必须收进 #available
+        if #available(iOS 17.0, *) {
+            self.containerBackground(for: .widget) {
+                Color.clear
+            }
+        } else {
+            self
         }
     }
 }

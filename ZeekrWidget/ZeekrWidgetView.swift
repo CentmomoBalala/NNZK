@@ -161,7 +161,7 @@ struct ZeekrWidgetView: View {
 
                 Text("电量 \(d.percent)%")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(ZC.text)
             }
         }
     }

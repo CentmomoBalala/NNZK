@@ -232,16 +232,25 @@ struct ZeekrStatusWidget: Widget {
     }
 }
 
-// MARK: - 玻璃背景
-/// 真玻璃 = 系统材质（Material）让壁纸透进来。之前叠了 black.opacity(0.45) 又强制 dark，
-/// 把材质压成不透明深色块，所以"不玻璃也不半透明"。现在只留 ultraThinMaterial：
-/// 它随系统深浅色/壁纸自适应，iOS 26 上系统会再套一层 Liquid Glass 质感。
+// MARK: - 背景（紫色渐变，随深浅色切换）
+
 struct ZWGlassBackground: View {
-    // Apple 禁止 widget 全透明（Color.clear 会被强制白底）。ultraThinMaterial 在部分设备被压白，
-    // 这里用 .regularMaterial（半透明更明显）+ 强制浅色，最大化透出壁纸。
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
-        Rectangle().fill(.regularMaterial)
-            .environment(\.colorScheme, .light)
+        if scheme == .dark {
+            // 深色：深紫渐变
+            LinearGradient(
+                colors: [Color(hex: 0x4c1d95), Color(hex: 0x3b0f7a), Color(hex: 0x1e0533)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        } else {
+            // 浅色：紫色渐变
+            LinearGradient(
+                colors: [Color(hex: 0xc4b5fd), Color(hex: 0xa78bfa), Color(hex: 0x8b5cf6)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+        }
     }
 }
 
@@ -250,10 +259,8 @@ extension View {
     func zeekrWidgetGlass() -> some View {
         // iOS 17+ 才支持 containerBackground；deployment target 是 15.0，必须收进 #available
         if #available(iOS 17.0, *) {
-            // KOCO 组合：containerBackground 用 Material.ultraThin，同时 Info.plist 有
-            // NSWidgetBackgroundColorName=WidgetBackground（alpha 0）兜底
             self.containerBackground(for: .widget) {
-                Rectangle().fill(Material.ultraThin)
+                ZWGlassBackground()
             }
         } else {
             self

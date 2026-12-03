@@ -4,13 +4,26 @@ import UIKit
 // MARK: - 配色（与 Scriptable 版 / 网页版一致）
 
 enum ZC {
-    static let text = Color(hex: 0xf2f8fc)
-    static let gray = Color(hex: 0x8496a9)
-    static let gray2 = Color(hex: 0x6b7d90)
-    static let green = Color(hex: 0x2fd98c)
-    static let greenSoft = Color(hex: 0x8ee9bf)
-    static let blue = Color(hex: 0x3d7ff0)
-    static let track = Color(hex: 0x243140)
+    /// 动态色：浅色模式用深紫，深色模式用浅紫（随系统自动切换）
+    private static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { trait in
+            let h = trait.userInterfaceStyle == .dark ? dark : light
+            return UIColor(
+                red: CGFloat((h >> 16) & 0xFF) / 255,
+                green: CGFloat((h >> 8) & 0xFF) / 255,
+                blue: CGFloat(h & 0xFF) / 255,
+                alpha: 1
+            )
+        })
+    }
+
+    static let text = dyn(0x2b1552, 0xf0e9ff)      // 主文字
+    static let gray = dyn(0x4a2a7a, 0xc4b5fd)      // 次文字
+    static let gray2 = dyn(0x5b3a8f, 0xa78bfa)     // 弱文字
+    static let green = dyn(0x2f8f5b, 0x8ee9bf)     // 用电绿
+    static let greenSoft = dyn(0x3f9e6b, 0xc4f0d8)
+    static let blue = dyn(0x3d4ff0, 0x8ea7ff)
+    static let track = dyn(0x2b155229, 0xf0e9ff26) // 进度槽（带 alpha）
     static let solidBg = Color(hex: 0x101a26)
 }
 

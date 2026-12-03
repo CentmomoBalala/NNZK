@@ -161,7 +161,7 @@ struct ZeekrWidgetView: View {
 
                 Text("电量 \(d.percent)%")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(ZC.green)
+                    .foregroundColor(.white)
             }
         }
     }
@@ -169,7 +169,7 @@ struct ZeekrWidgetView: View {
     private func barView(_ d: ZWData) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(ZC.track)
+                Capsule().fill(Color.white.opacity(0.25))
                 Capsule()
                     .fill(d.charging ? ZC.green : ZC.blue)
                     .frame(width: max(6, geo.size.width * CGFloat(min(100, max(0, d.percent))) / 100))

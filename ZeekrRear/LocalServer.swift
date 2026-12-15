@@ -1,33 +1,55 @@
 import Foundation
 import Network
 
-/// 本机静态文件服务：127.0.0.1 随机端口，服务打包进 App 的 Assets 目录。
+/// 本机静态文件服务：127.0.0.1 固定端口 18080（被占才退随机），服务打包进 App 的 Assets 目录。
 /// WKWebView 不允许 file:// XHR，Laya 的 .lh/.obj 加载必须走 http。
+/// 固定端口原因：localStorage 按 origin（协议+主机+端口）隔离，随机端口会让
+/// zeekr_paint 等存档每次启动"换仓库"读不回来（车漆下次启动回默认紫）。
 final class LocalServer {
 
     private var listener: NWListener?
     private(set) var port: UInt16 = 0
+    private var failed = false
     private let root: URL
+
+    /// 18080 与 relay(8000)/调试台(8123) 均不冲突
+    static let preferredPort = NWEndpoint.Port(rawValue: 18080)!
 
     init(root: URL) { self.root = root }
 
     @discardableResult
     func start() -> Bool {
+        if boot(bind: LocalServer.preferredPort) { return true }
+        // 端口被占兜底：随机端口（该次启动 localStorage 孤儿，车漆可能不恢复）
+        return boot(bind: .any)
+    }
+
+    private func boot(bind: NWEndpoint.Port) -> Bool {
+        self.port = 0
+        self.failed = false
         guard let p = try? NWParameters.tcp,
-              let l = try? NWListener(using: p, on: .any) else { return false }
+              let l = try? NWListener(using: p, on: bind) else { return false }
+        listener?.cancel()
         listener = l
         l.newConnectionHandler = { [weak self] conn in
             self?.handle(conn)
         }
         l.stateUpdateHandler = { [weak self] state in
-            if case .ready = state, let p = self?.listener?.port?.rawValue {
-                self?.port = p
+            switch state {
+            case .ready:
+                if let p = self?.listener?.port?.rawValue {
+                    self?.port = p
+                }
+            case .failed:
+                self?.failed = true
+            default:
+                break
             }
         }
         l.start(queue: DispatchQueue(label: "zeekr.localserver"))
-        // 等端口就绪
-        for _ in 0..<50 where port == 0 { Thread.sleep(forTimeInterval: 0.05) }
-        return port != 0
+        // 等端口就绪（或绑定失败）
+        for _ in 0..<50 where self.port == 0 && !self.failed { Thread.sleep(forTimeInterval: 0.05) }
+        return self.port != 0
     }
 
     var baseURL: String { "http://127.0.0.1:\(port)" }
@@ -79,7 +101,7 @@ final class LocalServer {
             } else {
                 out = Bridge.shared.call(method, args.map { String(describing: $0) })
             }
-            send(conn, status: "200 OK", mime: "text/plain; charset=utf-8", body: Data(out.utf8), noStore: true)
+            send(conn, status: "200 OK", mime: "text/plain; charset=utf-8", body: Data(out.utf8))
             return
         }
 
@@ -95,11 +117,13 @@ final class LocalServer {
         send(conn, status: "200 OK", mime: LocalServer.mimeType(fileURL.pathExtension), body: bodyData)
     }
 
-    private func send(_ conn: NWConnection, status: String, mime: String, body: Data, noStore: Bool = false) {
+    private func send(_ conn: NWConnection, status: String, mime: String, body: Data) {
         var head = "HTTP/1.1 \(status)\r\n"
         head += "Content-Type: \(mime)\r\n"
         head += "Content-Length: \(body.count)\r\n"
-        if noStore { head += "Cache-Control: no-store\r\n" }
+        // 一律 no-store：端口固定后 URL 跨启动不变，WKWebView HTTP 缓存
+        // 可能拿旧 HTML/JS（改了不生效的老坑），直接禁掉这一类问题
+        head += "Cache-Control: no-store\r\n"
         head += "Connection: close\r\n\r\n"
         var out = Data(head.utf8)
         out.append(body)

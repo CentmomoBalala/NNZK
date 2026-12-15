@@ -241,10 +241,14 @@ struct ZeekrStatusWidget: Widget {
     }
 }
 
-// MARK: - 背景（日间银白渐变 / 夜间黑色渐变，随深浅色切换）
+// MARK: - 背景（日间银白渐变 / 夜间黑色渐变，随深浅色切换；整体半透明透出壁纸）
 
 struct ZWGlassBackground: View {
     @Environment(\.colorScheme) private var scheme
+
+    /// 背景不透明度：<1 = 半透明，壁纸透出（需 iOS 17+；15/16 系统自带磨砂面板）。
+    /// 想更透就调小（如 0.7），想要实心改回 1。
+    static let bgAlpha: Double = 0.85
 
     var body: some View {
         if scheme == .dark {
@@ -253,12 +257,14 @@ struct ZWGlassBackground: View {
                 colors: [Color(hex: 0x262c34), Color(hex: 0x14181d), Color(hex: 0x0b0e12)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
+            .opacity(Self.bgAlpha)
         } else {
             // 日间：银白渐变（下半部加深，渐变更可感）
             LinearGradient(
                 colors: [Color(hex: 0xfafbfc), Color(hex: 0xd7dde5), Color(hex: 0xb4bec9)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
+            .opacity(Self.bgAlpha)
         }
     }
 }

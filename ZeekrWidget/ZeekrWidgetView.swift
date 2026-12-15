@@ -1,29 +1,30 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 配色（与 Scriptable 版 / 网页版一致）
+// MARK: - 配色（日间银白底深字 / 夜间黑底浅字，随系统自动切换）
 
 enum ZC {
-    /// 动态色：浅色模式用深紫，深色模式用浅紫（随系统自动切换）
-    private static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
+    /// 动态色：浅色模式 = 银白底深色系，深色模式 = 黑底浅色系
+    private static func dyn(_ light: UInt32, _ dark: UInt32, alpha: Double = 1) -> Color {
         Color(uiColor: UIColor { trait in
             let h = trait.userInterfaceStyle == .dark ? dark : light
             return UIColor(
                 red: CGFloat((h >> 16) & 0xFF) / 255,
                 green: CGFloat((h >> 8) & 0xFF) / 255,
                 blue: CGFloat(h & 0xFF) / 255,
-                alpha: 1
+                alpha: alpha
             )
         })
     }
 
-    static let text = dyn(0x2b1552, 0xf0e9ff)      // 主文字
-    static let gray = dyn(0x4a2a7a, 0xc4b5fd)      // 次文字
-    static let gray2 = dyn(0x5b3a8f, 0xa78bfa)     // 弱文字
-    static let green = dyn(0x2f8f5b, 0x8ee9bf)     // 用电绿
-    static let greenSoft = dyn(0x3f9e6b, 0xc4f0d8)
-    static let blue = dyn(0x3d4ff0, 0x8ea7ff)
-    static let track = dyn(0x2b155229, 0xf0e9ff26) // 进度槽（带 alpha）
+    static let text = dyn(0x1c222a, 0xf2f4f7)              // 主文字（日=炭黑 / 夜=近白）
+    static let gray = dyn(0x5a6472, 0xb6c0cc)              // 次文字
+    static let gray2 = dyn(0x8a94a3, 0x7e8896)             // 弱文字
+    static let green = dyn(0x2f8f5b, 0x8ee9bf)             // 用电绿
+    static let greenSoft = dyn(0x2f8f5b, 0xc4f0d8)
+    static let blue = dyn(0x2f5fe0, 0x8ea7ff)              // 电量蓝
+    static let track = dyn(0x1c222a, 0xf2f4f7, alpha: 0.15) // 进度槽
+    static let pillBg = dyn(0x1c222a, 0xf2f4f7, alpha: 0.08) // 胶囊底
     static let solidBg = Color(hex: 0x101a26)
 }
 
@@ -101,9 +102,12 @@ struct ZeekrWidgetView: View {
     @ViewBuilder
     private var logoView: some View {
         if let img = ZWImage.load("zeekr-logo") {
+            // 白色字标按前景色着色：日间深字 / 夜间浅字自动适配
             Image(uiImage: img)
+                .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
+                .foregroundColor(ZC.text)
                 .frame(width: 100)
         } else {
             Text("Z E E K R")
@@ -129,6 +133,16 @@ struct ZeekrWidgetView: View {
         }
     }
 
+    /// 状态胶囊（锁车 / 哨兵同款）
+    private func pill(_ text: String, _ color: Color) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(ZC.pillBg))
+    }
+
     private func mainRow(_ d: ZWData) -> some View {
         HStack(alignment: .bottom, spacing: 5) {
             Text(d.rangeKm)
@@ -146,12 +160,12 @@ struct ZeekrWidgetView: View {
             Spacer(minLength: 8)
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text(d.locked ? "锁车" : "未上锁")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(d.locked ? ZC.gray : ZC.greenSoft)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.white.opacity(0.13)))
+                HStack(spacing: 5) {
+                    pill(d.locked ? "锁车" : "未上锁", d.locked ? ZC.gray : ZC.greenSoft)
+                    // 哨兵状态胶囊：开=绿（警戒中）/ 关=灰
+                    pill(d.sentryOn == nil ? "哨兵 --" : (d.sentryOn! ? "哨兵 开" : "哨兵 关"),
+                         d.sentryOn == true ? ZC.greenSoft : ZC.gray)
+                }
 
                 if d.charging, let rm = d.remainingMinutes {
                     Text("约 \(Int(rm.rounded())) 分钟")
@@ -169,7 +183,7 @@ struct ZeekrWidgetView: View {
     private func barView(_ d: ZWData) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.25))
+                Capsule().fill(ZC.track)
                 Capsule()
                     .fill(d.charging ? ZC.green : ZC.blue)
                     .frame(width: max(6, geo.size.width * CGFloat(min(100, max(0, d.percent))) / 100))

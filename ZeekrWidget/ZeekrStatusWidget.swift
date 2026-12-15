@@ -36,6 +36,8 @@ struct ZWData {
     var charging: Bool = false
     var remainingMinutes: Double? = nil
     var locked: Bool = true
+    /// 哨兵状态：body.sentry "开启"/"关闭"（GRIC vstdModeStatus 注入），sentinel.on 布尔兜底
+    var sentryOn: Bool? = nil
     var place: String = "--"
     var clock: String = "--"
     /// 联网失败、退回上次缓存时为 true
@@ -45,7 +47,7 @@ struct ZWData {
 
     static let placeholder = ZWData(
         percent: 82, rangeKm: "429", charging: false, remainingMinutes: 2047,
-        locked: true, place: "上海市浦东新区唐镇唐兴路 395 号", clock: "15:58"
+        locked: true, sentryOn: true, place: "上海市浦东新区唐镇唐兴路 395 号", clock: "15:58"
     )
 
     static func parse(_ o: [String: Any]) -> ZWData? {
@@ -64,10 +66,17 @@ struct ZWData {
         if let body = o["body"] as? [String: Any], let door = body["door"] as? String {
             d.locked = (door != "未上锁")
         }
+        if let body = o["body"] as? [String: Any], let s = body["sentry"] as? String {
+            d.sentryOn = (s == "开启")
+        } else if let sn = o["sentinel"] as? [String: Any], let b = sn["on"] as? Bool {
+            d.sentryOn = b
+        }
         if let info = o["info"] as? [String: Any] {
             d.place = (info["place"] as? String) ?? (info["location"] as? String) ?? "--"
-            d.clock = (info["update_clock"] as? String) ?? "--"
         }
+        // 右下角用 relay 的"数据更新时间 updated"（车机 update_clock 是车机时钟，会跳且不准）
+        let rawClock = (o["updated"] as? String) ?? ((o["info"] as? [String: Any])?["update_clock"] as? String) ?? "--"
+        d.clock = rawClock.replacingOccurrences(of: " 实时", with: "")
         return d
     }
 
@@ -232,22 +241,22 @@ struct ZeekrStatusWidget: Widget {
     }
 }
 
-// MARK: - 背景（紫色渐变，随深浅色切换）
+// MARK: - 背景（日间银白渐变 / 夜间黑色渐变，随深浅色切换）
 
 struct ZWGlassBackground: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if scheme == .dark {
-            // 深色：深紫渐变
+            // 夜间：黑色渐变
             LinearGradient(
-                colors: [Color(hex: 0x4c1d95), Color(hex: 0x3b0f7a), Color(hex: 0x1e0533)],
+                colors: [Color(hex: 0x262c34), Color(hex: 0x14181d), Color(hex: 0x0b0e12)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
         } else {
-            // 浅色：紫色渐变
+            // 日间：银白渐变（下半部加深，渐变更可感）
             LinearGradient(
-                colors: [Color(hex: 0xc4b5fd), Color(hex: 0xa78bfa), Color(hex: 0x8b5cf6)],
+                colors: [Color(hex: 0xfafbfc), Color(hex: 0xd7dde5), Color(hex: 0xb4bec9)],
                 startPoint: .topLeading, endPoint: .bottomTrailing
             )
         }
